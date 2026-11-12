@@ -1,0 +1,8 @@
+{
+  "name": "Gestione Immobili & Ripartizione Bollette",
+  "description": "Progressive Web App per la gestione contratti locazione, storico inquilini, calcolo overlap giorni fitto/sfitto e ripartizione dinamica utenze e bollette.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

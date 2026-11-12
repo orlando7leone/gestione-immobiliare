@@ -1,0 +1,408 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-slate-750: #293548;
+  --color-slate-850: #152033;
+}
+
+:root {
+  --bg-canvas: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f8fafc;
+  --bg-surface-muted: #e2e8f0;
+  --bg-input: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --modal-overlay: rgba(15, 23, 42, 0.65);
+  --chart-grid: #cbd5e1;
+  --chart-marker-stroke: #ffffff;
+}
+
+.dark {
+  --bg-canvas: #020617;
+  --bg-surface: #0f172a;
+  --bg-surface-elevated: #1e293b;
+  --bg-surface-muted: #0b1329;
+  --bg-input: #0b1120;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --modal-overlay: rgba(2, 6, 23, 0.94);
+  --chart-grid: #334155;
+  --chart-marker-stroke: #0f172a;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border-strong);
+    font-weight: 600;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    border-color: #06b6d4;
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.25);
+    outline: none;
+  }
+
+  select option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  /* Modale Full-Screen a Tutto Schermo */
+  .modal-overlay-responsive {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--modal-overlay);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .modal-container-responsive {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    background-color: var(--bg-surface);
+    border: 1.5px solid var(--border-strong);
+    padding: 0.75rem 1rem;
+    box-shadow: none;
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Utility Semantic Badges (Light & Dark accessible contrast) */
+  .badge-neon-acqua {
+    color: #0e7490;
+    border-color: #06b6d4;
+    background-color: rgba(6, 182, 212, 0.14);
+  }
+  .dark .badge-neon-acqua {
+    color: #22d3ee;
+    border-color: #06b6d4;
+    background-color: rgba(6, 182, 212, 0.16);
+  }
+
+  .badge-neon-luce {
+    color: #a16207;
+    border-color: #eab308;
+    background-color: rgba(234, 179, 8, 0.15);
+  }
+  .dark .badge-neon-luce {
+    color: #facc15;
+    border-color: #eab308;
+    background-color: rgba(234, 179, 8, 0.16);
+  }
+
+  .badge-neon-gas {
+    color: #c2410c;
+    border-color: #f97316;
+    background-color: rgba(249, 115, 22, 0.14);
+  }
+  .dark .badge-neon-gas {
+    color: #fb923c;
+    border-color: #f97316;
+    background-color: rgba(249, 115, 22, 0.16);
+  }
+
+  .badge-neon-tari {
+    color: #047857;
+    border-color: #10b981;
+    background-color: rgba(16, 185, 129, 0.14);
+  }
+  .dark .badge-neon-tari {
+    color: #34d399;
+    border-color: #10b981;
+    background-color: rgba(16, 185, 129, 0.16);
+  }
+
+  @media (min-width: 700px) {
+    .modal-container-responsive {
+      padding: 1.25rem 2rem;
+    }
+  }
+
+  .grid-responsive-2col {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 700px) {
+    .grid-responsive-2col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+  }
+
+  .grid-responsive-3col {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 700px) {
+    .grid-responsive-3col {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+  }
+
+  /* Barra Tab Scorrevole al tocco Touch (Swipe) per Mobile */
+  .touch-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .touch-tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Ottimizzazione Responsive per Cellulari e Smartphone (@media max-width: 768px) */
+  @media (max-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .grid-responsive-2col,
+    .grid-responsive-3col {
+      grid-template-columns: 1fr;
+    }
+
+    .modal-overlay-responsive {
+      padding: 0;
+    }
+
+    .modal-container-responsive {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border: none;
+      border-top: 2px solid #06b6d4;
+      padding: 1rem;
+    }
+
+    .modal-container-responsive button,
+    .modal-container-responsive input,
+    .modal-container-responsive select {
+      min-height: 44px;
+      font-size: 0.875rem;
+    }
+  }
+}
+
+/* ==========================================================================
+   REGOLE RIGIDE E CLEANING TOTALE PER LA STAMPA PDF DELLE RICEVUTE (@media print)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  *, *::before, *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body.printing-in-progress #root,
+  body.print-single-mode #root,
+  body.print-fascicolo-mode #root,
+  #root:has(~ .printable-receipt-container) {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html,
+  body {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  header,
+  navbar,
+  sidebar,
+  nav,
+  aside,
+  footer,
+  button,
+  .btn,
+  .no-print,
+  .filters-bar,
+  .app-header,
+  .modal-overlay-responsive,
+  input,
+  select,
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  .printable-receipt-container {
+    display: block !important;
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    z-index: 99999 !important;
+  }
+
+  .print-page-a4 {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    padding: 5mm 7mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    overflow: hidden !important;
+  }
+
+  body.print-fascicolo-mode,
+  body.print-fascicolo-mode html {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.print-fascicolo-mode .printable-receipt-container {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  body.print-fascicolo-mode .print-page-a4 {
+    height: 98vh !important;
+    max-height: 285mm !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  body.print-fascicolo-mode .print-page-a4:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .receipt-matrix-half {
+    height: 48% !important;
+    max-height: 48% !important;
+    box-sizing: border-box !important;
+    border: 1.5pt solid #000000 !important;
+    border-radius: 4px !important;
+    padding: 3.5mm 5.5mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    overflow: hidden !important;
+  }
+
+  .receipt-cut-line {
+    height: 3% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    margin: 0.5mm 0 !important;
+  }
+
+  .receipt-cut-line::before {
+    content: "" !important;
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 50% !important;
+    border-top: 1.5pt dashed #94a3b8 !important;
+  }
+
+  .receipt-cut-badge {
+    position: relative !important;
+    z-index: 10 !important;
+    background: #ffffff !important;
+    padding: 0 10px !important;
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    letter-spacing: 0.5px !important;
+  }
+}

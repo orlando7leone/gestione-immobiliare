@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <!-- Background with rounded squircle -->
+  <rect width="512" height="512" rx="112" fill="url(#grad)" />
+  <!-- Inner card/house icon -->
+  <g filter="url(#shadow)">
+    <!-- House roof -->
+    <path d="M 256 100 L 110 226 C 104 231 108 242 116 242 H 144 V 386 C 144 397 153 406 164 406 H 224 V 314 C 224 305 231 298 240 298 H 272 C 281 298 288 305 288 314 V 406 H 348 C 359 406 368 397 368 386 V 242 H 396 C 404 242 408 231 402 226 Z" fill="#ffffff" />
+    <!-- Lightning bolt inside / overlay representing utilities & split bills -->
+    <path d="M 276 162 L 214 266 H 262 L 236 348 L 310 240 H 262 Z" fill="#f59e0b" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" />
+    <!-- Split badge / receipt circle -->
+    <circle cx="376" cy="360" r="46" fill="#10b981" stroke="#ffffff" stroke-width="8" />
+    <text x="376" y="374" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="900" fill="#ffffff" text-anchor="middle">€</text>
+  </g>
+</svg>

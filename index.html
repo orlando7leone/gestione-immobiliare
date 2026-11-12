@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestione Immobili & Ripartizione Bollette</title>
+    <meta name="description" content="Progressive Web App per la gestione contratti locazione, storico inquilini, calcolo overlap giorni fitto/sfitto e ripartizione dinamica utenze e bollette." />
+    <meta property="og:title" content="Gestione Immobili & Ripartizione Bollette" />
+    <meta property="og:description" content="Progressive Web App per la gestione contratti locazione, storico inquilini, calcolo overlap giorni fitto/sfitto e ripartizione dinamica utenze e bollette." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Immobili" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('app_theme_mode');
+          if (mode !== 'light' && mode !== 'dark') {
+            var m = document.cookie.match(/(?:^|; )app_theme_mode=([^;]*)/);
+            if (m) mode = decodeURIComponent(m[1]);
+          }
+          if (mode !== 'light' && mode !== 'dark') {
+            mode = 'dark';
+          }
+          var root = document.documentElement;
+          if (mode === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.setAttribute('data-theme', mode);
+          root.style.colorScheme = mode;
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <!-- Google Identity Services (GIS) Client SDK -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  </head>
+  <body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-indigo-500 selection:text-white overflow-x-hidden transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
