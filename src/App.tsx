@@ -82,7 +82,7 @@ import { APP_VERSION } from './constants/version';
 import { deleteFileFromIndexedDB } from './utils/indexedDBStorage';
 import { syncToGoogleDriveCloud, restoreFromGoogleDriveCloud } from './utils/googleDriveSync';
 import { getOrRequestAccessToken } from './utils/firebaseAuth';
-import { scheduleAutoCloudSync, resetAutoCloudSync, runAutoCloudPull } from './utils/autoCloudSync';
+import { scheduleAutoCloudSync, resetAutoCloudSync, runAutoCloudPull, hasPendingAutoCloudSync } from './utils/autoCloudSync';
 import { generateContractId, normalizeImmobile, parseDateDDMMYYYY, parseDateFlexible, matchesImmobile } from './utils/dateCalculations';
 import { exportReportCompletoExcel } from './utils/exportImport';
 import { ToastContainer, showToast } from './components/ToastNotification';
@@ -352,6 +352,24 @@ export default function App() {
       void runAutoCloudPull(handleRestoreBackup);
     }, 2000);
     return () => clearTimeout(timer);
+  }, [isAuthenticated]);
+
+  // Ritorno in primo piano (caso tipico dello smartphone: l'app resta aperta in background).
+  // Senza questo controllo l'app mostrerebbe dati vecchi finché non viene ricaricata.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let lastCheck = 0;
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastCheck < 10000) return;
+      // Non scaricare mentre ci sono modifiche locali non ancora inviate al Cloud.
+      if (hasPendingAutoCloudSync()) return;
+      lastCheck = now;
+      void runAutoCloudPull(handleRestoreBackup);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [isAuthenticated]);
 
   // ASSEGNAZIONE E MIGRAZIONE RETROATTIVA CONTRACT_ID (v5.01)

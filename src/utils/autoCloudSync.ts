@@ -25,8 +25,12 @@ const KEY_LAST_AUTO_PULL = 'app_auto_cloud_last_pull';
 /** Attesa prima del salvataggio, per unire più modifiche in un solo invio. */
 const DEBOUNCE_MS = 3000;
 
-/** Margine di sicurezza prima di considerare il Cloud più recente dei dati locali. */
-const PULL_MARGIN_MS = 30000;
+/**
+ * Margine prima di considerare il Cloud più recente dei dati locali.
+ * Deve restare a zero: con un margine alto il telefono apre dati vecchi, poi li
+ * rimanda al Cloud e cancella le modifiche fatte sul PC.
+ */
+const PULL_MARGIN_MS = 0;
 
 export type AutoSyncStatus =
   | 'idle'
@@ -43,6 +47,7 @@ let isRunning = false;
 let isDirty = false;
 let listenersBound = false;
 let isSuppressed = false;
+let isPulling = false;
 let currentStatus: AutoSyncStatus = 'idle';
 
 const statusSubscribers = new Set<(status: AutoSyncStatus) => void>();
@@ -218,14 +223,17 @@ export async function runAutoCloudSync(): Promise<void> {
       }
 
       setStatus('syncing');
-      let result = await syncToGoogleDriveCloud(payload, token, undefined, false, { silent: true });
+      // forceOverwrite = true: la modifica appena fatta su questo dispositivo deve arrivare
+      // al Cloud. Il controllo anti-conflitto bloccherebbe per sempre il salvataggio quando
+      // l'altro dispositivo ha scritto dopo l'ultima modifica locale.
+      let result = await syncToGoogleDriveCloud(payload, token, undefined, true, { silent: true });
 
       // Token scaduto (dura circa un'ora): chiedi un token nuovo in silenzio e riprova una volta.
       if (!result.success && isAuthError(result.error)) {
         const freshToken = await refreshAccessTokenSilently();
         if (freshToken) {
           console.log('[Sync Drive] Token scaduto: nuovo token ottenuto, riprovo il salvataggio.');
-          result = await syncToGoogleDriveCloud(payload, freshToken, undefined, false, { silent: true });
+          result = await syncToGoogleDriveCloud(payload, freshToken, undefined, true, { silent: true });
         }
       }
 
@@ -276,6 +284,14 @@ export function suppressAutoCloudSync(ms: number = 6000): void {
   }, ms);
 }
 
+/**
+ * Indica se ci sono modifiche locali non ancora inviate al Cloud.
+ * Serve a non scaricare dal Drive mentre l'utente sta lavorando.
+ */
+export function hasPendingAutoCloudSync(): boolean {
+  return isRunning || isDirty || debounceTimer !== null;
+}
+
 /** Timestamp dell'ultimo download automatico riuscito dal Cloud. */
 export function getLastAutoPullTime(): number {
   try {
@@ -310,6 +326,16 @@ export async function runAutoCloudPull(
 ): Promise<AutoPullResult> {
   if (!isAutoSyncEnabled()) return 'disabled';
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  if (isPulling) return 'up-to-date';
+  isPulling = true;
+  try {
+    return await pullInternal(applyData);
+  } finally {
+    isPulling = false;
+  }
+}
+
+async function pullInternal(applyData: (data: AppDataBackup) => void): Promise<AutoPullResult> {
 
   // Nessun popup automatico: serve un token già concesso in questo browser.
   let token = await getAccessToken();
@@ -355,7 +381,8 @@ export async function runAutoCloudPull(
       return 'error';
     }
 
-    suppressAutoCloudSync(8000);
+    // Blocca solo i salvataggi causati da questo download, non le modifiche dell'utente.
+    suppressAutoCloudSync(1500);
     applyData(result.data);
     try {
       localStorage.setItem(KEY_LAST_AUTO_PULL, String(Date.now()));

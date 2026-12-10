@@ -40,6 +40,7 @@ import {
   setAutoSyncEnabled,
   getLastAutoSyncTime,
   getLastAutoPullTime,
+  getLastAutoSyncError,
   subscribeAutoSyncStatus,
   type AutoSyncStatus
 } from '../utils/autoCloudSync';
@@ -399,7 +400,8 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
             {autoSyncStatus === 'synced' && `Ultimo salvataggio automatico: ${lastAutoSync ? new Date(lastAutoSync).toLocaleString('it-IT') : 'adesso'}`}
             {autoSyncStatus === 'offline' && 'Offline: salvataggio appena torna la connessione.'}
             {autoSyncStatus === 'not-connected' && 'Collega Google Drive per attivare il salvataggio automatico.'}
-            {autoSyncStatus === 'error' && 'Ultimo salvataggio automatico non riuscito.'}
+            {autoSyncStatus === 'error' &&
+              `Ultimo salvataggio automatico non riuscito: ${getLastAutoSyncError() || 'motivo non disponibile'}`}
             {autoSyncStatus === 'idle' && (lastAutoSync ? `Ultimo salvataggio automatico: ${new Date(lastAutoSync).toLocaleString('it-IT')}` : 'Nessuna modifica da salvare.')}
           </p>
         </div>
