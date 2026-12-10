@@ -88,6 +88,7 @@ import {
   runAutoCloudPull,
   hasPendingAutoCloudSync,
   setAutoCloudDataApplier,
+  markAutoCloudReady,
 } from './utils/autoCloudSync';
 import { generateContractId, normalizeImmobile, parseDateDDMMYYYY, parseDateFlexible, matchesImmobile } from './utils/dateCalculations';
 import { exportReportCompletoExcel } from './utils/exportImport';
@@ -361,7 +362,8 @@ export default function App() {
     if (!isAuthenticated || hasPulledAutoCloud.current) return;
     hasPulledAutoCloud.current = true;
     const timer = setTimeout(() => {
-      void runAutoCloudPull(handleRestoreBackup);
+      // Solo dopo questo primo download il salvataggio automatico può partire.
+      void runAutoCloudPull(handleRestoreBackup).finally(() => markAutoCloudReady());
     }, 2000);
     return () => clearTimeout(timer);
   }, [isAuthenticated]);

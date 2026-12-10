@@ -21,6 +21,8 @@ const KEY_AUTO_SYNC_ENABLED = 'app_auto_cloud_sync_enabled';
 const KEY_LAST_AUTO_SYNC = 'app_auto_cloud_sync_last';
 const KEY_LAST_AUTO_SYNC_ERROR = 'app_auto_cloud_sync_last_error';
 const KEY_LAST_AUTO_PULL = 'app_auto_cloud_last_pull';
+/** Ora del file sul Cloud che questo dispositivo ha già scaricato o inviato. */
+const KEY_CLOUD_SEEN = 'app_last_cloud_version_seen';
 
 /** Attesa prima del salvataggio, per unire più modifiche in un solo invio. */
 const DEBOUNCE_MS = 3000;
@@ -48,8 +50,41 @@ let isDirty = false;
 let listenersBound = false;
 let isSuppressed = false;
 let isPulling = false;
+/** Diventa true dopo il primo download automatico: prima non si salva sul Cloud. */
+let isReady = false;
 let dataApplier: ((data: AppDataBackup) => void) | null = null;
 let currentStatus: AutoSyncStatus = 'idle';
+
+/** Ora del file sul Cloud già visto da questo dispositivo (0 = mai visto). */
+function readCloudSeen(): number {
+  try {
+    return Number(localStorage.getItem(KEY_CLOUD_SEEN) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function writeCloudSeen(timestamp: number): void {
+  if (!timestamp || Number.isNaN(timestamp)) return;
+  try {
+    localStorage.setItem(KEY_CLOUD_SEEN, String(Math.round(timestamp)));
+  } catch {}
+}
+
+/**
+ * Sblocca il salvataggio dopo il primo download automatico.
+ * Se restano modifiche in coda, le mette subito in lavorazione.
+ */
+export function markAutoCloudReady(): void {
+  isReady = true;
+  if (isDirty && isAutoSyncEnabled() && dataProvider) {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void runAutoCloudSync();
+    }, DEBOUNCE_MS);
+  }
+}
 
 /**
  * Registra la funzione che applica all'app i dati scaricati dal Cloud.
@@ -205,6 +240,9 @@ export function scheduleAutoCloudSync(getData?: () => any): void {
  */
 export async function runAutoCloudSync(): Promise<void> {
   if (isRunning || !isAutoSyncEnabled() || !dataProvider) return;
+  // Prima del primo download automatico non si salva: si rischia di sovrascrivere
+  // il Cloud con i dati vecchi di questo dispositivo.
+  if (!isReady) return;
 
   isRunning = true;
   try {
@@ -232,16 +270,17 @@ export async function runAutoCloudSync(): Promise<void> {
       }
 
       // Controllo sulle date prima di salvare.
-      // Se il file sul Drive è più recente dell'ultima modifica fatta qui,
-      // l'altro dispositivo ha dati più nuovi: scarico invece di sovrascrivere.
+      // Confronto la data del file sul Drive con la data dell'ultima versione del Cloud
+      // che questo dispositivo ha già visto. Se il Drive è più recente, ha dati nuovi
+      // scritti dall'altro dispositivo: scarico invece di sovrascrivere.
       if (dataApplier) {
         const cloudTime = await checkCloudMasterTimestamp(token);
-        const localTime = readLocalTimestamp();
-        if (cloudTime > 0 && localTime > 0 && cloudTime > localTime + 3000) {
+        const seenTime = readCloudSeen();
+        if (cloudTime > 0 && seenTime > 0 && cloudTime > seenTime + 2000) {
           console.log(
-            `[Sync Drive] Il Cloud è più recente (Cloud ${new Date(cloudTime).toLocaleString('it-IT')}, locale ${new Date(
-              localTime
-            ).toLocaleString('it-IT')}): scarico invece di salvare.`
+            `[Sync Drive] Il Cloud è più recente (Cloud ${new Date(cloudTime).toLocaleString('it-IT')}, visto ${
+              new Date(seenTime).toLocaleString('it-IT')
+            }): scarico invece di salvare.`
           );
           const pullResult = await pullInternal(dataApplier);
           if (pullResult === 'pulled') {
@@ -269,11 +308,13 @@ export async function runAutoCloudSync(): Promise<void> {
       if (result.success) {
         try {
           localStorage.setItem(KEY_LAST_AUTO_SYNC, String(Date.now()));
-          // Il file sul Cloud ora è allineato: senza questo aggiornamento il prossimo
-          // avvio crederebbe che il Cloud sia più recente e riscaricherebbe i dati appena inviati.
           localStorage.setItem('app_last_local_save_timestamp', String(Date.now()));
           localStorage.removeItem(KEY_LAST_AUTO_SYNC_ERROR);
         } catch {}
+        // Salvo la nuova data del file sul Cloud: così l'altro dispositivo capisce
+        // che ci sono dati nuovi e non li considera già allineati.
+        const newCloudTime = await checkCloudMasterTimestamp(token);
+        writeCloudSeen(newCloudTime || Date.now());
         setStatus('synced');
       } else {
         isDirty = true;
@@ -311,15 +352,6 @@ export function suppressAutoCloudSync(ms: number = 6000): void {
   setTimeout(() => {
     isSuppressed = false;
   }, ms);
-}
-
-/** Ora dell'ultima modifica fatta su questo dispositivo. */
-function readLocalTimestamp(): number {
-  try {
-    return Number(localStorage.getItem('app_last_local_save_timestamp') || 0);
-  } catch {
-    return 0;
-  }
 }
 
 /**
@@ -397,19 +429,18 @@ async function pullInternal(applyData: (data: AppDataBackup) => void): Promise<A
       return 'no-cloud';
     }
 
-    let localTimestamp = 0;
-    try {
-      localTimestamp = Number(localStorage.getItem('app_last_local_save_timestamp') || 0);
-    } catch {}
+    // Confronto con l'ultima versione del Cloud già vista qui, non con l'ora locale:
+    // le modifiche interne dell'app cambiano l'ora locale e facevano saltare il download.
+    const seenTimestamp = readCloudSeen();
 
-    if (localTimestamp > 0 && cloudTimestamp <= localTimestamp + PULL_MARGIN_MS) {
+    if (seenTimestamp > 0 && cloudTimestamp <= seenTimestamp + PULL_MARGIN_MS) {
       console.log('[Sync Drive] Download automatico: i dati locali sono già aggiornati.');
       return 'up-to-date';
     }
 
     console.log(
-      `[Sync Drive] Download automatico: Cloud ${new Date(cloudTimestamp).toLocaleString('it-IT')}, locale ${
-        localTimestamp ? new Date(localTimestamp).toLocaleString('it-IT') : 'assente'
+      `[Sync Drive] Download automatico: Cloud ${new Date(cloudTimestamp).toLocaleString('it-IT')}, visto ${
+        seenTimestamp ? new Date(seenTimestamp).toLocaleString('it-IT') : 'mai'
       }`
     );
 
@@ -422,6 +453,7 @@ async function pullInternal(applyData: (data: AppDataBackup) => void): Promise<A
     // Blocca solo i salvataggi causati da questo download, non le modifiche dell'utente.
     suppressAutoCloudSync(1500);
     applyData(result.data);
+    writeCloudSeen(cloudTimestamp);
     try {
       localStorage.setItem(KEY_LAST_AUTO_PULL, String(Date.now()));
     } catch {}
