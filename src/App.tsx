@@ -82,7 +82,7 @@ import { APP_VERSION } from './constants/version';
 import { deleteFileFromIndexedDB } from './utils/indexedDBStorage';
 import { syncToGoogleDriveCloud, restoreFromGoogleDriveCloud } from './utils/googleDriveSync';
 import { getOrRequestAccessToken } from './utils/firebaseAuth';
-import { scheduleAutoCloudSync, resetAutoCloudSync } from './utils/autoCloudSync';
+import { scheduleAutoCloudSync, resetAutoCloudSync, runAutoCloudPull } from './utils/autoCloudSync';
 import { generateContractId, normalizeImmobile, parseDateDDMMYYYY, parseDateFlexible, matchesImmobile } from './utils/dateCalculations';
 import { exportReportCompletoExcel } from './utils/exportImport';
 import { ToastContainer, showToast } from './components/ToastNotification';
@@ -341,6 +341,18 @@ export default function App() {
       soggiorni,
     }));
   }, [immobili, inquilini, contratti, proprietari, spese, manutenzioni, ricevute, soggiorni, isAuthenticated]);
+
+  // Download automatico all'apertura: se il file su Google Drive è più recente dei dati
+  // di questo dispositivo, scarica il database e lo applica. Vale per PC e smartphone.
+  const hasPulledAutoCloud = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated || hasPulledAutoCloud.current) return;
+    hasPulledAutoCloud.current = true;
+    const timer = setTimeout(() => {
+      void runAutoCloudPull(handleRestoreBackup);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated]);
 
   // ASSEGNAZIONE E MIGRAZIONE RETROATTIVA CONTRACT_ID (v5.01)
   // Per le bollette mono-contratto, collega il contract_id corrispondente.

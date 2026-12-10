@@ -13,15 +13,20 @@
  */
 
 import { getAccessToken } from './firebaseAuth';
-import { syncToGoogleDriveCloud } from './googleDriveSync';
+import { checkCloudMasterTimestamp, restoreFromGoogleDriveCloud, syncToGoogleDriveCloud } from './googleDriveSync';
 import { showToast } from '../components/ToastNotification';
+import type { AppDataBackup } from '../types';
 
 const KEY_AUTO_SYNC_ENABLED = 'app_auto_cloud_sync_enabled';
 const KEY_LAST_AUTO_SYNC = 'app_auto_cloud_sync_last';
 const KEY_LAST_AUTO_SYNC_ERROR = 'app_auto_cloud_sync_last_error';
+const KEY_LAST_AUTO_PULL = 'app_auto_cloud_last_pull';
 
 /** Attesa prima del salvataggio, per unire più modifiche in un solo invio. */
 const DEBOUNCE_MS = 3000;
+
+/** Margine di sicurezza prima di considerare il Cloud più recente dei dati locali. */
+const PULL_MARGIN_MS = 30000;
 
 export type AutoSyncStatus =
   | 'idle'
@@ -37,6 +42,7 @@ let dataProvider: (() => any) | null = null;
 let isRunning = false;
 let isDirty = false;
 let listenersBound = false;
+let isSuppressed = false;
 let currentStatus: AutoSyncStatus = 'idle';
 
 const statusSubscribers = new Set<(status: AutoSyncStatus) => void>();
@@ -157,7 +163,7 @@ function bindGlobalListeners(): void {
  */
 export function scheduleAutoCloudSync(getData?: () => any): void {
   if (getData) dataProvider = getData;
-  if (!isAutoSyncEnabled() || !dataProvider) return;
+  if (!isAutoSyncEnabled() || !dataProvider || isSuppressed) return;
 
   isDirty = true;
 
@@ -217,6 +223,9 @@ export async function runAutoCloudSync(): Promise<void> {
       if (result.success) {
         try {
           localStorage.setItem(KEY_LAST_AUTO_SYNC, String(Date.now()));
+          // Il file sul Cloud ora è allineato: senza questo aggiornamento il prossimo
+          // avvio crederebbe che il Cloud sia più recente e riscaricherebbe i dati appena inviati.
+          localStorage.setItem('app_last_local_save_timestamp', String(Date.now()));
           localStorage.removeItem(KEY_LAST_AUTO_SYNC_ERROR);
         } catch {}
         setStatus('synced');
@@ -239,6 +248,95 @@ export async function runAutoCloudSync(): Promise<void> {
     } catch {}
   } finally {
     isRunning = false;
+  }
+}
+
+/**
+ * Blocca per qualche istante il salvataggio automatico.
+ * Serve mentre si applicano i dati scaricati dal Cloud: evita di rimandarli subito indietro.
+ */
+export function suppressAutoCloudSync(ms: number = 6000): void {
+  isSuppressed = true;
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+  isDirty = false;
+  setTimeout(() => {
+    isSuppressed = false;
+  }, ms);
+}
+
+/** Timestamp dell'ultimo download automatico riuscito dal Cloud. */
+export function getLastAutoPullTime(): number {
+  try {
+    return Number(localStorage.getItem(KEY_LAST_AUTO_PULL) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+export type AutoPullResult =
+  | 'pulled'
+  | 'up-to-date'
+  | 'no-token'
+  | 'no-cloud'
+  | 'disabled'
+  | 'offline'
+  | 'error';
+
+/**
+ * All'apertura dell'app confronta la data del file sul Cloud con l'ultima modifica locale.
+ * Se il Cloud è più recente, scarica il database e lo applica ai dati dell'applicazione.
+ * Non chiede conferma e non apre finestre: usa il token Google già presente nel browser.
+ */
+export async function runAutoCloudPull(
+  applyData: (data: AppDataBackup) => void
+): Promise<AutoPullResult> {
+  if (!isAutoSyncEnabled()) return 'disabled';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+
+  // Nessun popup automatico: serve un token già concesso in questo browser.
+  const token = await getAccessToken();
+  if (!token) return 'no-token';
+
+  try {
+    const cloudTimestamp = await checkCloudMasterTimestamp(token);
+    if (!cloudTimestamp) return 'no-cloud';
+
+    let localTimestamp = 0;
+    try {
+      localTimestamp = Number(localStorage.getItem('app_last_local_save_timestamp') || 0);
+    } catch {}
+
+    if (localTimestamp > 0 && cloudTimestamp <= localTimestamp + PULL_MARGIN_MS) {
+      return 'up-to-date';
+    }
+
+    console.log(
+      `[Sync Drive] Download automatico: Cloud ${new Date(cloudTimestamp).toLocaleString('it-IT')}, locale ${
+        localTimestamp ? new Date(localTimestamp).toLocaleString('it-IT') : 'assente'
+      }`
+    );
+
+    const result = await restoreFromGoogleDriveCloud(token);
+    if (!result.success || !result.data) {
+      console.warn('[Sync Drive] Download automatico non riuscito:', result.error);
+      return 'error';
+    }
+
+    suppressAutoCloudSync(8000);
+    applyData(result.data);
+    try {
+      localStorage.setItem(KEY_LAST_AUTO_PULL, String(Date.now()));
+    } catch {}
+    setStatus('synced');
+    showToast('Dati aggiornati dal Cloud Drive', 'success');
+    console.log('[Sync Drive] Download automatico completato.');
+    return 'pulled';
+  } catch (err: any) {
+    console.warn('[Sync Drive] Download automatico non riuscito:', err);
+    return 'error';
   }
 }
 

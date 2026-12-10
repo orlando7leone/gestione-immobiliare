@@ -39,6 +39,7 @@ import {
   isAutoSyncEnabled,
   setAutoSyncEnabled,
   getLastAutoSyncTime,
+  getLastAutoPullTime,
   subscribeAutoSyncStatus,
   type AutoSyncStatus
 } from '../utils/autoCloudSync';
@@ -82,11 +83,15 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
   const [autoSyncOn, setAutoSyncOn] = useState<boolean>(() => isAutoSyncEnabled());
   const [autoSyncStatus, setAutoSyncStatus] = useState<AutoSyncStatus>('idle');
   const [lastAutoSync, setLastAutoSync] = useState<number>(() => getLastAutoSyncTime());
+  const [lastAutoPull, setLastAutoPull] = useState<number>(() => getLastAutoPullTime());
 
   useEffect(() => {
     return subscribeAutoSyncStatus((status) => {
       setAutoSyncStatus(status);
-      if (status === 'synced') setLastAutoSync(getLastAutoSyncTime());
+      if (status === 'synced') {
+        setLastAutoSync(getLastAutoSyncTime());
+        setLastAutoPull(getLastAutoPullTime());
+      }
     });
   }, []);
 
@@ -379,9 +384,15 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
             Sincronizzazione automatica
           </div>
           <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-            Ogni modifica fatta da questo dispositivo viene salvata da sola su Drive. Funziona su PC e su smartphone,
-            dopo aver collegato Google Drive una volta su quel dispositivo.
+            Ogni modifica fatta da questo dispositivo viene salvata da sola su Drive. All'apertura, l'app scarica
+            da sola i dati dal Drive se il file è più recente. Funziona su PC e su smartphone, dopo aver collegato
+            Google Drive una volta su quel dispositivo.
           </p>
+          {lastAutoPull > 0 && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-500">
+              {`Ultimo download automatico dal Cloud: ${new Date(lastAutoPull).toLocaleString('it-IT')}`}
+            </p>
+          )}
           <p className="text-[11px] text-slate-500 dark:text-slate-500">
             {autoSyncStatus === 'syncing' && 'Salvataggio in corso...'}
             {autoSyncStatus === 'pending' && 'Modifica rilevata: salvataggio tra pochi secondi...'}
