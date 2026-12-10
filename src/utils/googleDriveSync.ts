@@ -15,6 +15,11 @@ export interface SyncProgressCallback {
   (step: string, percentage: number): void;
 }
 
+export interface CloudSyncOptions {
+  /** Se true non mostra toast di esito: la sincronizzazione automatica aggiorna solo lo stato. */
+  silent?: boolean;
+}
+
 export interface DriveSyncResult {
   success: boolean;
   mainFolderId?: string;
@@ -493,7 +498,8 @@ export async function syncToGoogleDriveCloud(
   dataOrForce?: any,
   tokenOrProgress?: string | SyncProgressCallback,
   progressOrForce?: SyncProgressCallback | boolean,
-  forceOverwriteParam: boolean = false
+  forceOverwriteParam: boolean = false,
+  options?: CloudSyncOptions
 ): Promise<DriveSyncResult> {
   let forceOverwrite = false;
   let token = localStorage.getItem('gdrive_access_token') || '';
@@ -612,7 +618,9 @@ export async function syncToGoogleDriveCloud(
     const tenantsCount = fullMasterData.inquilini?.length || 0;
     onProgress?.("Sincronizzazione completata con successo!", 100);
     console.log(`[Sync Drive] 🏁 Sincronizzazione JSON-Centric completata con successo! Totale allegati nel DB: ${filesCount}`);
-    showToast(`✅ Sincronizzazione completata! (${filesCount} allegati serializzati nel DB)`, 'success');
+    if (!options?.silent) {
+      showToast(`✅ Sincronizzazione completata! (${filesCount} allegati serializzati nel DB)`, 'success');
+    }
 
     return {
       success: true,
@@ -624,7 +632,9 @@ export async function syncToGoogleDriveCloud(
     };
   } catch (error: any) {
     console.error("[Sync Drive] ❌ Errore critico durante la sincronizzazione cloud:", error);
-    showErrorBanner("Errore di sincronizzazione Google Drive: " + (error?.message || error));
+    if (!options?.silent) {
+      showErrorBanner("Errore di sincronizzazione Google Drive: " + (error?.message || error));
+    }
 
     const isConflict = error?.message && error.message.includes('Conflitto di versione rilevato');
     return {

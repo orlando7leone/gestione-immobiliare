@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Building2, 
   Menu, 
@@ -82,6 +82,7 @@ import { APP_VERSION } from './constants/version';
 import { deleteFileFromIndexedDB } from './utils/indexedDBStorage';
 import { syncToGoogleDriveCloud, restoreFromGoogleDriveCloud } from './utils/googleDriveSync';
 import { getOrRequestAccessToken } from './utils/firebaseAuth';
+import { scheduleAutoCloudSync, resetAutoCloudSync } from './utils/autoCloudSync';
 import { generateContractId, normalizeImmobile, parseDateDDMMYYYY, parseDateFlexible, matchesImmobile } from './utils/dateCalculations';
 import { exportReportCompletoExcel } from './utils/exportImport';
 import { ToastContainer, showToast } from './components/ToastNotification';
@@ -114,6 +115,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem(STORAGE_KEY_AUTH_SESSION);
+    resetAutoCloudSync();
     setIsAuthenticated(false);
   };
 
@@ -317,6 +319,28 @@ export default function App() {
   useEffect(() => { safeSaveToLocalStorage(STORAGE_KEY_MANUTENZIONI, manutenzioni); }, [manutenzioni]);
   useEffect(() => { safeSaveToLocalStorage(STORAGE_KEY_RICEVUTE, ricevute); }, [ricevute]);
   useEffect(() => { safeSaveToLocalStorage(STORAGE_KEY_SOGGIORNI, soggiorni); }, [soggiorni]);
+
+  // Sincronizzazione automatica su Google Drive (PC e smartphone)
+  // Ogni modifica ai dati mette in coda un salvataggio del database "gestione_immobili_db.json".
+  const hasMountedAutoSync = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    // Il primo avvio non deve salvare: evita di sovrascrivere il Cloud con lo stato iniziale.
+    if (!hasMountedAutoSync.current) {
+      hasMountedAutoSync.current = true;
+      return;
+    }
+    scheduleAutoCloudSync(() => ({
+      immobili,
+      inquilini,
+      contratti,
+      proprietari,
+      spese,
+      manutenzioni,
+      ricevute,
+      soggiorni,
+    }));
+  }, [immobili, inquilini, contratti, proprietari, spese, manutenzioni, ricevute, soggiorni, isAuthenticated]);
 
   // ASSEGNAZIONE E MIGRAZIONE RETROATTIVA CONTRACT_ID (v5.01)
   // Per le bollette mono-contratto, collega il contract_id corrispondente.

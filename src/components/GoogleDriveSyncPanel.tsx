@@ -35,6 +35,13 @@ import {
   restoreFromGoogleDriveCloud,
   DriveSyncResult 
 } from '../utils/googleDriveSync';
+import {
+  isAutoSyncEnabled,
+  setAutoSyncEnabled,
+  getLastAutoSyncTime,
+  subscribeAutoSyncStatus,
+  type AutoSyncStatus
+} from '../utils/autoCloudSync';
 import { 
   AppDataBackup,
   ContrattoFitto, 
@@ -72,6 +79,22 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
   const [syncProgress, setSyncProgress] = useState<{ step: string; percentage: number } | null>(null);
   const [syncResult, setSyncResult] = useState<DriveSyncResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [autoSyncOn, setAutoSyncOn] = useState<boolean>(() => isAutoSyncEnabled());
+  const [autoSyncStatus, setAutoSyncStatus] = useState<AutoSyncStatus>('idle');
+  const [lastAutoSync, setLastAutoSync] = useState<number>(() => getLastAutoSyncTime());
+
+  useEffect(() => {
+    return subscribeAutoSyncStatus((status) => {
+      setAutoSyncStatus(status);
+      if (status === 'synced') setLastAutoSync(getLastAutoSyncTime());
+    });
+  }, []);
+
+  const handleToggleAutoSync = () => {
+    const next = !autoSyncOn;
+    setAutoSyncEnabled(next);
+    setAutoSyncOn(next);
+  };
 
   useEffect(() => {
     const unsubscribe = initAuth(
@@ -347,6 +370,39 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
           <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
           <span>Tutti i dati, le anagrafiche e gli allegati (PDF, Word, Excel, Foto) sono serializzati e sincronizzati atomicamente, garantendo disponibilità e leggibilità immediata sia su PC che su Smartphone.</span>
         </div>
+      </div>
+
+      {/* Interruttore Sincronizzazione Automatica */}
+      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+            Sincronizzazione automatica
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+            Ogni modifica fatta da questo dispositivo viene salvata da sola su Drive. Funziona su PC e su smartphone,
+            dopo aver collegato Google Drive una volta su quel dispositivo.
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-500">
+            {autoSyncStatus === 'syncing' && 'Salvataggio in corso...'}
+            {autoSyncStatus === 'pending' && 'Modifica rilevata: salvataggio tra pochi secondi...'}
+            {autoSyncStatus === 'synced' && `Ultimo salvataggio automatico: ${lastAutoSync ? new Date(lastAutoSync).toLocaleString('it-IT') : 'adesso'}`}
+            {autoSyncStatus === 'offline' && 'Offline: salvataggio appena torna la connessione.'}
+            {autoSyncStatus === 'not-connected' && 'Collega Google Drive per attivare il salvataggio automatico.'}
+            {autoSyncStatus === 'error' && 'Ultimo salvataggio automatico non riuscito.'}
+            {autoSyncStatus === 'idle' && (lastAutoSync ? `Ultimo salvataggio automatico: ${new Date(lastAutoSync).toLocaleString('it-IT')}` : 'Nessuna modifica da salvare.')}
+          </p>
+        </div>
+        <button
+          onClick={handleToggleAutoSync}
+          role="switch"
+          aria-checked={autoSyncOn}
+          aria-label="Attiva o disattiva la sincronizzazione automatica"
+          className={`flex-shrink-0 w-14 h-8 rounded-full border transition relative ${autoSyncOn ? 'bg-emerald-500 border-emerald-400' : 'bg-slate-300 dark:bg-slate-700 border-slate-400 dark:border-slate-600'}`}
+        >
+          <span
+            className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all ${autoSyncOn ? 'left-7' : 'left-1'}`}
+          />
+        </button>
       </div>
 
       {/* Progress Bar durante sincronizzazione */}
