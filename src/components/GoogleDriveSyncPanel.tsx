@@ -85,6 +85,16 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
   const [autoSyncStatus, setAutoSyncStatus] = useState<AutoSyncStatus>('idle');
   const [lastAutoSync, setLastAutoSync] = useState<number>(() => getLastAutoSyncTime());
   const [lastAutoPull, setLastAutoPull] = useState<number>(() => getLastAutoPullTime());
+  // Il token salvato nel browser basta per Drive: l'account Firebase può mancare
+  // (l'accesso con Google Identity Services non crea un utente Firebase).
+  const [hasStoredToken, setHasStoredToken] = useState<boolean>(() => {
+    try {
+      return !!localStorage.getItem('gdrive_access_token');
+    } catch {
+      return false;
+    }
+  });
+  const isDriveConnected = hasStoredToken || !!accessToken || !!currentUser;
 
   useEffect(() => {
     return subscribeAutoSyncStatus((status) => {
@@ -123,6 +133,7 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
       const res = await googleSignIn();
       setCurrentUser(res.user);
       setAccessToken(res.accessToken);
+      setHasStoredToken(!!res.accessToken);
     } catch (err: any) {
       setErrorMessage(err.message || 'Errore durante l\'accesso a Google.');
     } finally {
@@ -137,9 +148,11 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
       await logoutGoogle();
       setCurrentUser(null);
       setAccessToken(null);
+      setHasStoredToken(false);
       const res = await googleSignIn();
       setCurrentUser(res.user);
       setAccessToken(res.accessToken);
+      setHasStoredToken(!!res.accessToken);
     } catch (err: any) {
       setErrorMessage(err.message || 'Errore durante la riconnessione a Google.');
     } finally {
@@ -152,6 +165,7 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
       await logoutGoogle();
       setCurrentUser(null);
       setAccessToken(null);
+      setHasStoredToken(false);
       setSyncResult(null);
     } catch (err: any) {
       setErrorMessage(err.message || 'Errore durante la disconnessione.');
@@ -159,12 +173,13 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
   };
 
   const handleStartSync = async (forceOverwrite: boolean = false) => {
-    let token = accessToken;
+    let token = accessToken || (await getAccessToken());
     if (!token) {
       try {
         const res = await googleSignIn();
         setCurrentUser(res.user);
         setAccessToken(res.accessToken);
+        setHasStoredToken(!!res.accessToken);
         token = res.accessToken;
       } catch (e: any) {
         setErrorMessage(e.message || 'Token Google non disponibile. Esegui l\'accesso.');
@@ -211,12 +226,13 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
   };
 
   const handleStartRestore = async () => {
-    let token = accessToken;
+    let token = accessToken || (await getAccessToken());
     if (!token) {
       try {
         const res = await googleSignIn();
         setCurrentUser(res.user);
         setAccessToken(res.accessToken);
+        setHasStoredToken(!!res.accessToken);
         token = res.accessToken;
       } catch (e: any) {
         setErrorMessage(e.message || 'Token Google non disponibile. Esegui l\'accesso.');
@@ -281,10 +297,10 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
         </div>
 
         {/* User Account / Sign In State */}
-        {currentUser ? (
+        {isDriveConnected ? (
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700">
-              {currentUser.photoURL ? (
+              {currentUser?.photoURL ? (
                 <img 
                   src={currentUser.photoURL} 
                   alt={currentUser.displayName || 'Google'} 
@@ -297,7 +313,7 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
               )}
               <div className="text-left">
                 <span className="text-xs font-semibold text-slate-900 dark:text-white block leading-tight">
-                  {currentUser.displayName || currentUser.email?.split('@')[0]}
+                  {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Account Google'}
                 </span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono leading-none">
                   Drive Connesso
@@ -402,7 +418,12 @@ export const GoogleDriveSyncPanel: React.FC<GoogleDriveSyncPanelProps> = ({ data
             {autoSyncStatus === 'not-connected' && 'Collega Google Drive per attivare il salvataggio automatico.'}
             {autoSyncStatus === 'error' &&
               `Ultimo salvataggio automatico non riuscito: ${getLastAutoSyncError() || 'motivo non disponibile'}`}
-            {autoSyncStatus === 'idle' && (lastAutoSync ? `Ultimo salvataggio automatico: ${new Date(lastAutoSync).toLocaleString('it-IT')}` : 'Nessuna modifica da salvare.')}
+            {autoSyncStatus === 'idle' &&
+              (lastAutoSync
+                ? `Ultimo salvataggio automatico: ${new Date(lastAutoSync).toLocaleString('it-IT')}`
+                : isDriveConnected
+                  ? 'Nessuna modifica da salvare.'
+                  : 'Collega Google Drive per attivare il salvataggio automatico.')}
           </p>
         </div>
         <button
