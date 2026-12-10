@@ -173,6 +173,25 @@ export const getAccessToken = async (): Promise<string | null> => {
   return null;
 };
 
+/**
+ * Chiede a Google un token nuovo senza mostrare finestre.
+ * Il token di accesso dura circa un'ora: quando scade, le chiamate a Drive falliscono
+ * con errore 401. Questa funzione tenta il rinnovo silenzioso (GIS, prompt vuoto).
+ */
+export const refreshAccessTokenSilently = async (): Promise<string | null> => {
+  if (typeof window === 'undefined' || !window.google?.accounts?.oauth2?.initTokenClient) {
+    return null;
+  }
+  try {
+    cachedAccessToken = null;
+    const token = await requestGisToken(false);
+    return token || null;
+  } catch (err) {
+    console.warn('[Auth] Rinnovo silenzioso del token Google non riuscito:', err);
+    return null;
+  }
+};
+
 export const getOrRequestAccessToken = async (): Promise<string> => {
   const existing = await getAccessToken();
   if (existing) {

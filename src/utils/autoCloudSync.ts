@@ -12,7 +12,7 @@
  * modo su PC e su smartphone, perché usa solo il token OAuth già concesso in quel browser.
  */
 
-import { getAccessToken } from './firebaseAuth';
+import { getAccessToken, refreshAccessTokenSilently } from './firebaseAuth';
 import { checkCloudMasterTimestamp, restoreFromGoogleDriveCloud, syncToGoogleDriveCloud } from './googleDriveSync';
 import { showToast } from '../components/ToastNotification';
 import type { AppDataBackup } from '../types';
@@ -218,7 +218,16 @@ export async function runAutoCloudSync(): Promise<void> {
       }
 
       setStatus('syncing');
-      const result = await syncToGoogleDriveCloud(payload, token, undefined, false, { silent: true });
+      let result = await syncToGoogleDriveCloud(payload, token, undefined, false, { silent: true });
+
+      // Token scaduto (dura circa un'ora): chiedi un token nuovo in silenzio e riprova una volta.
+      if (!result.success && isAuthError(result.error)) {
+        const freshToken = await refreshAccessTokenSilently();
+        if (freshToken) {
+          console.log('[Sync Drive] Token scaduto: nuovo token ottenuto, riprovo il salvataggio.');
+          result = await syncToGoogleDriveCloud(payload, freshToken, undefined, false, { silent: true });
+        }
+      }
 
       if (result.success) {
         try {
@@ -276,6 +285,12 @@ export function getLastAutoPullTime(): number {
   }
 }
 
+/** Riconosce gli errori di token scaduto o non valido restituiti da Google Drive. */
+function isAuthError(message?: string): boolean {
+  if (!message) return false;
+  return /401|unauthorized|invalid_credentials|invalid token|invalid_token|expired/i.test(message);
+}
+
 export type AutoPullResult =
   | 'pulled'
   | 'up-to-date'
@@ -297,12 +312,26 @@ export async function runAutoCloudPull(
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
 
   // Nessun popup automatico: serve un token già concesso in questo browser.
-  const token = await getAccessToken();
-  if (!token) return 'no-token';
+  let token = await getAccessToken();
+  if (!token) {
+    console.log('[Sync Drive] Download automatico: nessun token Google su questo dispositivo.');
+    return 'no-token';
+  }
 
   try {
-    const cloudTimestamp = await checkCloudMasterTimestamp(token);
-    if (!cloudTimestamp) return 'no-cloud';
+    let cloudTimestamp = await checkCloudMasterTimestamp(token);
+    if (!cloudTimestamp) {
+      // Il token dura circa un'ora: prova a rinnovarlo senza mostrare nulla.
+      const freshToken = await refreshAccessTokenSilently();
+      if (freshToken) {
+        token = freshToken;
+        cloudTimestamp = await checkCloudMasterTimestamp(token);
+      }
+    }
+    if (!cloudTimestamp) {
+      console.log('[Sync Drive] Download automatico: file non trovato su Drive o accesso Google non valido.');
+      return 'no-cloud';
+    }
 
     let localTimestamp = 0;
     try {
@@ -310,6 +339,7 @@ export async function runAutoCloudPull(
     } catch {}
 
     if (localTimestamp > 0 && cloudTimestamp <= localTimestamp + PULL_MARGIN_MS) {
+      console.log('[Sync Drive] Download automatico: i dati locali sono già aggiornati.');
       return 'up-to-date';
     }
 
