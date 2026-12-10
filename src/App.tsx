@@ -82,7 +82,13 @@ import { APP_VERSION } from './constants/version';
 import { deleteFileFromIndexedDB } from './utils/indexedDBStorage';
 import { syncToGoogleDriveCloud, restoreFromGoogleDriveCloud } from './utils/googleDriveSync';
 import { getOrRequestAccessToken } from './utils/firebaseAuth';
-import { scheduleAutoCloudSync, resetAutoCloudSync, runAutoCloudPull, hasPendingAutoCloudSync } from './utils/autoCloudSync';
+import {
+  scheduleAutoCloudSync,
+  resetAutoCloudSync,
+  runAutoCloudPull,
+  hasPendingAutoCloudSync,
+  setAutoCloudDataApplier,
+} from './utils/autoCloudSync';
 import { generateContractId, normalizeImmobile, parseDateDDMMYYYY, parseDateFlexible, matchesImmobile } from './utils/dateCalculations';
 import { exportReportCompletoExcel } from './utils/exportImport';
 import { ToastContainer, showToast } from './components/ToastNotification';
@@ -344,6 +350,12 @@ export default function App() {
 
   // Download automatico all'apertura: se il file su Google Drive è più recente dei dati
   // di questo dispositivo, scarica il database e lo applica. Vale per PC e smartphone.
+  // Permette al salvataggio automatico di scaricare dal Cloud quando il file è più recente.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    setAutoCloudDataApplier(handleRestoreBackup);
+  }, [isAuthenticated]);
+
   const hasPulledAutoCloud = useRef(false);
   useEffect(() => {
     if (!isAuthenticated || hasPulledAutoCloud.current) return;

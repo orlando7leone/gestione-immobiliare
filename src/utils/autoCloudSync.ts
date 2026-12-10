@@ -48,7 +48,16 @@ let isDirty = false;
 let listenersBound = false;
 let isSuppressed = false;
 let isPulling = false;
+let dataApplier: ((data: AppDataBackup) => void) | null = null;
 let currentStatus: AutoSyncStatus = 'idle';
+
+/**
+ * Registra la funzione che applica all'app i dati scaricati dal Cloud.
+ * Serve al controllo sulle date fatto prima di ogni salvataggio.
+ */
+export function setAutoCloudDataApplier(applier: (data: AppDataBackup) => void): void {
+  dataApplier = applier;
+}
 
 const statusSubscribers = new Set<(status: AutoSyncStatus) => void>();
 
@@ -222,6 +231,26 @@ export async function runAutoCloudSync(): Promise<void> {
         return;
       }
 
+      // Controllo sulle date prima di salvare.
+      // Se il file sul Drive è più recente dell'ultima modifica fatta qui,
+      // l'altro dispositivo ha dati più nuovi: scarico invece di sovrascrivere.
+      if (dataApplier) {
+        const cloudTime = await checkCloudMasterTimestamp(token);
+        const localTime = readLocalTimestamp();
+        if (cloudTime > 0 && localTime > 0 && cloudTime > localTime + 3000) {
+          console.log(
+            `[Sync Drive] Il Cloud è più recente (Cloud ${new Date(cloudTime).toLocaleString('it-IT')}, locale ${new Date(
+              localTime
+            ).toLocaleString('it-IT')}): scarico invece di salvare.`
+          );
+          const pullResult = await pullInternal(dataApplier);
+          if (pullResult === 'pulled') {
+            isDirty = false;
+            return;
+          }
+        }
+      }
+
       setStatus('syncing');
       // forceOverwrite = true: la modifica appena fatta su questo dispositivo deve arrivare
       // al Cloud. Il controllo anti-conflitto bloccherebbe per sempre il salvataggio quando
@@ -282,6 +311,15 @@ export function suppressAutoCloudSync(ms: number = 6000): void {
   setTimeout(() => {
     isSuppressed = false;
   }, ms);
+}
+
+/** Ora dell'ultima modifica fatta su questo dispositivo. */
+function readLocalTimestamp(): number {
+  try {
+    return Number(localStorage.getItem('app_last_local_save_timestamp') || 0);
+  } catch {
+    return 0;
+  }
 }
 
 /**
