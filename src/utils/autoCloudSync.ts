@@ -160,6 +160,14 @@ export function scheduleAutoCloudSync(getData?: () => any): void {
   if (!isAutoSyncEnabled() || !dataProvider) return;
 
   isDirty = true;
+
+  // Segna l'ora dell'ultima modifica locale. Il controllo anti-conflitto confronta
+  // questa ora con quella del file su Drive: senza questo aggiornamento il Cloud
+  // risulterebbe sempre "più recente" e la sincronizzazione si fermerebbe.
+  try {
+    localStorage.setItem('app_last_local_save_timestamp', String(Date.now()));
+  } catch {}
+
   bindGlobalListeners();
 
   if (debounceTimer) clearTimeout(debounceTimer);
